@@ -1,185 +1,248 @@
 @import "tailwindcss";
+@import "@fontsource/plus-jakarta-sans/400.css";
+@import "@fontsource/plus-jakarta-sans/500.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
+@import "@fontsource/plus-jakarta-sans/700.css";
+@import "@fontsource/plus-jakarta-sans/800.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap");
+/*
+ * Design tokens — single source of truth for the brand palette.
+ * The five palette anchors are: E27396 (pink), EA9AB2 (rose),
+ * EFCfe3 (purple), B3DEE2 (cyan/blue), EAF2D7 (mint).
+ * Adjust these values to re-theme the whole site.
+ */
+@theme {
+    /* Primary (pink) */
+    --color-pink-50: #fdf2f5;
+    --color-pink-100: #f9e3ea;
+    --color-pink-200: #f3c7d5;
+    --color-pink-300: #eeabc0;
+    --color-pink-400: #e88fab;
+    --color-pink-500: #e27396;
+    --color-pink-600: #c06280;
+    --color-pink-700: #9e5169;
+    --color-pink-800: #7c3f53;
+    --color-pink-900: #5a2e3c;
+    --color-pink-950: #2d171e;
 
-* {
-    font-family: "Poppins", sans-serif;
+    /* Secondary (rose) */
+    --color-rose-50: #fdf5f7;
+    --color-rose-100: #fbebef;
+    --color-rose-200: #f7d7dd;
+    --color-rose-300: #f2c2cb;
+    --color-rose-400: #eeaeba;
+    --color-rose-500: #ea9ab2;
+    --color-rose-600: #c78397;
+    --color-rose-700: #a46c7d;
+    --color-rose-800: #815562;
+    --color-rose-900: #5e3e47;
+    --color-rose-950: #2f1f24;
+
+    /* Tertiary (lavender) */
+    --color-purple-50: #fdfafc;
+    --color-purple-100: #fcf5f9;
+    --color-purple-200: #f8edf3;
+    --color-purple-300: #f4e2ee;
+    --color-purple-400: #f1d9e9;
+    --color-purple-500: #efcfe3;
+    --color-purple-600: #cbb0c1;
+    --color-purple-700: #a7919f;
+    --color-purple-800: #83727d;
+    --color-purple-900: #60535b;
+    --color-purple-950: #30292d;
+
+    /* Cool accent (seafoam) — shared by cyan & blue usage */
+    --color-cyan-50: #f7fcfc;
+    --color-cyan-100: #f0f8f9;
+    --color-cyan-200: #e1f2f3;
+    --color-cyan-300: #d1ebed;
+    --color-cyan-400: #c2e4e7;
+    --color-cyan-500: #b3dee2;
+    --color-cyan-600: #98bdc0;
+    --color-cyan-700: #7d9b9e;
+    --color-cyan-800: #627a7c;
+    --color-cyan-900: #48595a;
+    --color-cyan-950: #242c2d;
+
+    --color-blue-50: #f7fcfc;
+    --color-blue-100: #f0f8f9;
+    --color-blue-200: #e1f2f3;
+    --color-blue-300: #d1ebed;
+    --color-blue-400: #c2e4e7;
+    --color-blue-500: #b3dee2;
+    --color-blue-600: #98bdc0;
+    --color-blue-700: #7d9b9e;
+    --color-blue-800: #627a7c;
+    --color-blue-900: #48595a;
+    --color-blue-950: #242c2d;
+
+    /* Page surfaces */
+    --color-canvas-light: #fbf0f4;
+    --color-canvas-dark: #150f14;
+
+    /* Dark-mode tokens — deep plum-toned neutrals for a consistent, rich feel */
+    --color-surface-dark: #1e1720;
+    --color-surface-dark-muted: #271f29;
+    --color-border-dark: #382e3a;
+    --color-text-dark: #f4eef2;
+    --color-text-dark-muted: #b9aab6;
+
+    /* Semantic glass surface for dark mode (used via dark:bg-glass-dark/xx) */
+    --color-glass-dark: #1e1720;
+    --color-glass-muted: #271f29;
+}
+
+:root {
+    --font-body: "Plus Jakarta Sans", sans-serif;
+    --font-display: "Plus Jakarta Sans", sans-serif;
+}
+
+body {
+    font-family: var(--font-body);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-family: var(--font-display);
 }
 
 html {
+    font-family: var(--font-body);
     scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
 }
 
 body {
     margin: 0;
     padding: 0;
     overflow-x: hidden;
-}
-
-html:not(.dark) {
-    background-color: #f8fafc;
-    background-attachment: fixed;
     min-height: 100vh;
-    transition: background-color 0.5s ease;
+    color: #1f1b1e;
+    background-color: var(--color-canvas-light);
+    transition: background-color 0.5s ease, color 0.5s ease;
 }
 
-html:not(.dark)::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -2;
-    pointer-events: none;
-    background: radial-gradient(
-            circle at 20% 50%,
-            rgba(34, 197, 236, 0.06) 0%,
-            transparent 50%
-        ),
-        radial-gradient(
-            circle at 80% 80%,
-            rgba(59, 130, 246, 0.06) 0%,
-            transparent 50%
-        ),
-        radial-gradient(
-            circle at 40% 80%,
-            rgba(6, 182, 212, 0.04) 0%,
-            transparent 50%
-        );
-    transition: opacity 0.5s ease;
+html.dark body {
+    color: var(--color-text-dark);
+    background-color: var(--color-canvas-dark);
 }
 
-html.dark {
-    background-color: #0f172a;
-    background-attachment: fixed;
-    min-height: 100vh;
-    transition: background-color 0.5s ease;
+/* Coordinated color transition applied only while a theme switch is in flight.
+   Restricted to cheap properties so backdrop-blur/transform layers don't jank. */
+html.theme-animating,
+html.theme-animating *,
+html.theme-animating *::before,
+html.theme-animating *::after {
+    transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease,
+        fill 0.3s ease, stroke 0.3s ease, box-shadow 0.3s ease !important;
 }
 
-html.dark::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -2;
-    pointer-events: none;
-    background: radial-gradient(
-            circle at 20% 50%,
-            rgba(34, 211, 238, 0.06) 0%,
-            transparent 50%
-        ),
-        radial-gradient(
-            circle at 80% 80%,
-            rgba(59, 130, 246, 0.06) 0%,
-            transparent 50%
-        ),
-        radial-gradient(
-            circle at 40% 80%,
-            rgba(6, 182, 212, 0.04) 0%,
-            transparent 50%
-        );
-    transition: opacity 0.5s ease;
+/* Native View Transitions: keep theme switch a clean, quick crossfade */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 0.3s;
 }
 
-html::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: transparent;
+/* Consistent, tidy display type */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+    text-wrap: balance;
 }
 
-.bg-pattern {
-    background-image: repeating-linear-gradient(
-            0deg,
-            rgba(34, 211, 238, 0.02) 1px,
-            transparent 1px,
-            transparent 2px,
-            rgba(34, 211, 238, 0.02) 2px
-        ),
-        repeating-linear-gradient(
-            90deg,
-            rgba(34, 211, 238, 0.02) 1px,
-            transparent 1px,
-            transparent 2px,
-            rgba(34, 211, 238, 0.02) 2px
-        );
-    background-size: 100px 100px;
+p {
+    text-wrap: pretty;
 }
 
-@keyframes gradientShift {
-    0% {
-        background-position: 0% 50%;
-    }
-    50% {
-        background-position: 100% 50%;
-    }
-    100% {
-        background-position: 0% 50%;
-    }
-}
-
-@keyframes gradientMove {
-    0% {
-        background-position: 0% 50%;
-    }
-    50% {
-        background-position: 100% 50%;
-    }
-    100% {
-        background-position: 0% 50%;
-    }
-}
-
+/* Scrollbar */
 ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
 }
 
-html:not(.dark) ::-webkit-scrollbar-track {
-    background: #f1f5f9;
+:root ::-webkit-scrollbar-track {
+    background: #f3edf0;
 }
 
-html:not(.dark) ::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
+:root ::-webkit-scrollbar-thumb {
+    background: #d9c9cf;
     border-radius: 4px;
 }
 
-html:not(.dark) ::-webkit-scrollbar-thumb:hover {
-    background: #94a3b8;
+:root ::-webkit-scrollbar-thumb:hover {
+    background: #c7b2ba;
 }
 
 html.dark ::-webkit-scrollbar-track {
-    background: #0f172a;
+    background: var(--color-canvas-dark);
 }
 
 html.dark ::-webkit-scrollbar-thumb {
-    background: #334155;
+    background: var(--color-border-dark);
     border-radius: 4px;
 }
 
 html.dark ::-webkit-scrollbar-thumb:hover {
-    background: #475569;
+    background: var(--color-surface-dark-muted);
 }
 
-html:not(.dark) ::selection {
-    background-color: #22c55e;
+/* Selection */
+::selection {
+    background-color: var(--color-pink-500);
     color: white;
 }
 
 html.dark ::selection {
-    background-color: #06b6d4;
-    color: #0f172a;
+    background-color: var(--color-pink-400);
+    color: var(--color-canvas-dark);
 }
 
+/* Focus visibility */
 a:focus-visible,
 button:focus-visible {
-    outline: 2px solid #06b6d4;
+    outline: 2px solid var(--color-pink-500);
     outline-offset: 2px;
 }
 
-html {
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
+/* Performance: promote animated layers to the GPU and reduce repaint cost */
+.motion-div,
+[class*="motion"],
+img {
+    backface-visibility: hidden;
+}
+
+img {
+    will-change: transform;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 300px;
+}
+
+/* Keep backdrop-blur surfaces stable during scroll (composited layer) */
+[class*="backdrop-blur"] {
+    transform: translateZ(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

@@ -1,15 +1,16 @@
 import { motion, AnimatePresence } from "framer-motion";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useLayoutEffect } from "react";
 import {
-  FaCalendar,
-  FaSpinner,
   FaSearch,
   FaChevronDown,
   FaGithub,
   FaUser,
   FaCodeBranch,
   FaTimes,
+  FaHistory,
+  FaCalendarAlt,
 } from "react-icons/fa";
+import { CircularProgress } from "@mui/material";
 
 const fade = {
   hidden: { opacity: 0, y: 12 },
@@ -60,6 +61,11 @@ const repoColor = (label) => {
   return { bg: "bg-cyan-500/10", text: "text-cyan-500" };
 };
 
+const RELEASE_BRANCH = "bellflower";
+
+const formatReleaseName = (branch) =>
+  branch.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
 const parseChangelogMdx = (content) => {
   const lines = content.split(/\r?\n/);
   const entries = [];
@@ -78,7 +84,7 @@ const parseChangelogMdx = (content) => {
     if (!current) continue;
 
     const commitMatch = trimmed.match(
-      /^\[([a-f0-9]+)\]\((https?:\/\/[^\)]+)\)\s+(.+?)\s+_\(by (.+?)\)_\s*$/
+      /^\[([a-f0-9]+)\]\((https?:\/\/[^)]+)\)\s+(.+?)\s+_\(by (.+?)\)_\s*$/
     );
     if (commitMatch) {
       const [, hash, url, message, author] = commitMatch;
@@ -106,6 +112,24 @@ const formatDate = (dateStr) => {
   });
 };
 
+const formatTitleDate = (dateStr) => {
+  const m = dateStr.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return dateStr;
+  const d = new Date(m[1], m[2] - 1, m[3]);
+  return d.toLocaleDateString("en-US", { day: "numeric", month: "long", year: "numeric" });
+};
+
+const entryYear = (dateStr) => (dateStr.match(/^(\d{4})/) || [])[1] || "";
+
+const groupByYear = (entries) => {
+  const years = {};
+  for (const e of entries) {
+    const y = entryYear(e.date);
+    (years[y] = years[y] || []).push(e);
+  }
+  return Object.entries(years).sort((a, b) => b[0].localeCompare(a[0]));
+};
+
 const CommitRow = ({ commit, index }) => {
   const color = repoColor(commit.repo);
   return (
@@ -115,52 +139,70 @@ const CommitRow = ({ commit, index }) => {
       rel="noopener noreferrer"
       initial={{ opacity: 0, x: -8 }}
       animate={{ opacity: 1, x: 0 }}
-      transition={{ delay: index * 0.02, duration: 0.25 }}
-      className="group flex items-start gap-3 py-3 px-4 rounded-xl
+      transition={{ delay: index * 0.015, duration: 0.25 }}
+      className="group flex items-start gap-3 py-2.5 px-2 rounded-xl
                  hover:bg-neutral-100/60 dark:hover:bg-neutral-800/60
-                 transition-all duration-200 -mx-4"
+                 transition-all duration-200"
     >
-      {/* Commit hash badge */}
-      <span
-        className="flex-shrink-0 font-mono text-xs px-2 py-1 rounded-md mt-0.5
-                       bg-neutral-100 dark:bg-neutral-800
-                       text-neutral-500 dark:text-neutral-400
-                       group-hover:text-pink-500 dark:group-hover:text-pink-400
-                       transition-colors"
-      >
+      {/* Commit hash */}
+      <span className="flex-shrink-0 font-mono text-xs text-neutral-400 dark:text-slate-500 mt-0.5 group-hover:text-pink-500 dark:group-hover:text-pink-400 transition-colors">
         {commit.hash.slice(0, 7)}
       </span>
 
       <div className="flex-1 min-w-0">
-        <p className="text-sm text-neutral-800 dark:text-neutral-200 leading-relaxed group-hover:text-pink-600 dark:group-hover:text-pink-400 transition-colors">
+        <p className="text-base text-neutral-800 dark:text-slate-200 leading-snug break-words group-hover:text-pink-600 dark:group-hover:text-pink-400 transition-colors">
           {commit.message}
         </p>
-        <div className="flex items-center gap-2 mt-1 flex-wrap">
+        <div className="flex items-center gap-2.5 mt-1.5 flex-wrap">
           {commit.repo && (
             <span
-              className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${color.bg} ${color.text}`}
+              className={`inline-flex items-center gap-1.5 text-sm px-2.5 py-0.5 rounded-full font-medium break-words max-w-full min-w-0 ${color.bg} ${color.text}`}
             >
-              <FaCodeBranch className="text-[10px]" />
+              <FaCodeBranch className="text-sm flex-shrink-0" />
               {commit.repo}
             </span>
           )}
-          <span className="flex items-center gap-1 text-xs text-neutral-400 dark:text-neutral-500">
-            <FaUser className="text-[10px]" />
-            {commit.author}
+          <span className="inline-flex items-center gap-1.5 text-sm px-2.5 py-0.5 rounded-full font-medium break-words max-w-full min-w-0 bg-white/80 dark:bg-slate-500/15 border border-neutral-200/70 dark:border-white/10 text-neutral-500 dark:text-slate-400">
+            <FaUser className="text-sm flex-shrink-0" />
+            <span className="break-words">{commit.author}</span>
           </span>
         </div>
       </div>
 
-      <FaGithub className="flex-shrink-0 text-neutral-300 dark:text-neutral-600 group-hover:text-pink-500 dark:group-hover:text-pink-400 transition-colors mt-1 text-sm" />
+      <FaGithub className="flex-shrink-0 text-neutral-300 dark:text-neutral-600 group-hover:text-pink-500 dark:group-hover:text-pink-400 transition-colors mt-1 text-xl" />
     </motion.a>
   );
 };
 
-const ChangelogCard = ({ entry, index }) => {
-  const [expanded, setExpanded] = useState(index === 0);
+const VISIBLE_COMMITS = 5;
+
+const ChangelogCard = ({ entry }) => {
+  const [expanded, setExpanded] = useState(true);
+  const [showAll, setShowAll] = useState(false);
+  const [contentHeight, setContentHeight] = useState(0);
+  const contentRef = useRef(null);
   const count = entry.commits.length;
 
+  useLayoutEffect(() => {
+    const el = contentRef.current;
+    if (!el) return;
+    const update = () => setContentHeight(el.offsetHeight);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    let fontsReady = null;
+    if (document.fonts && document.fonts.ready) {
+      fontsReady = document.fonts.ready.then(update);
+    }
+    return () => {
+      ro.disconnect();
+      if (fontsReady && fontsReady.cancel) fontsReady.cancel();
+    };
+  }, []);
+
   const repos = [...new Set(entry.commits.map((c) => c.repo).filter(Boolean))];
+  const visibleCommits = showAll ? entry.commits : entry.commits.slice(0, VISIBLE_COMMITS);
+  const hiddenCount = count - VISIBLE_COMMITS;
 
   return (
     <motion.div
@@ -168,54 +210,42 @@ const ChangelogCard = ({ entry, index }) => {
       initial="hidden"
       whileInView="show"
       viewport={{ once: true, margin: "-40px" }}
-      className="group relative rounded-2xl border border-neutral-200/60 dark:border-neutral-800/60
-                 overflow-hidden
-                 bg-white/60 dark:bg-gray-900/60
-                 backdrop-blur-md
-                 hover:shadow-xl dark:hover:shadow-2xl dark:hover:shadow-pink-500/10
+      className="group relative rounded-2xl
+                 bg-white/80 dark:bg-glass-dark/55
+                 backdrop-blur-xl border border-white/50 dark:border-white/10
+                 shadow-lg shadow-pink-500/5
+                 hover:shadow-2xl dark:hover:shadow-pink-500/10
                  transition-all duration-300"
     >
       {/* Top gradient accent */}
-      <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-pink-500 via-purple-500 to-blue-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+      <div className="absolute top-0 left-0 right-0 h-[2px] bg-pink-500 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-t-2xl" />
 
-      <div className="p-6 sm:p-8">
+      <div className="p-5 sm:p-6">
         {/* Header row */}
         <button
           onClick={() => setExpanded(!expanded)}
-          className="w-full flex items-center justify-between gap-4 text-left"
+          className="w-full flex items-center justify-between gap-3 text-left"
         >
-          <div className="flex items-center gap-3 flex-wrap">
-            {/* Date badge */}
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-to-r from-pink-500 to-rose-500 shadow-md shadow-pink-500/20">
-              <FaCalendar className="text-[11px] text-white" />
-              <span className="text-sm font-bold text-white">
-                {formatDate(entry.date)}
-              </span>
+          {/* Changelog icon + date title */}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex-shrink-0 w-12 h-12 rounded-2xl
+                            bg-pink-500/15 dark:bg-pink-500/20
+                            border border-pink-500/25 dark:border-pink-500/30
+                            flex items-center justify-center
+                            text-pink-600 dark:text-pink-400">
+              <FaHistory className="text-xl" />
             </div>
 
-            {/* Stats */}
-            <span className="text-xs text-neutral-500 dark:text-neutral-400 font-medium">
-              {count} commit{count !== 1 ? "s" : ""}
-            </span>
-
-            {/* Repo chips */}
-            <div className="hidden sm:flex items-center gap-1.5 flex-wrap">
-              {repos.slice(0, 4).map((r) => {
-                const c = repoColor(r);
-                return (
-                  <span
-                    key={r}
-                    className={`text-xs px-2 py-0.5 rounded-full font-medium ${c.bg} ${c.text}`}
-                  >
-                    {r}
-                  </span>
-                );
-              })}
-              {repos.length > 4 && (
-                <span className="text-xs text-neutral-400 dark:text-neutral-500">
-                  +{repos.length - 4} more
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="block text-lg sm:text-xl font-bold text-slate-900 dark:text-white leading-tight truncate">
+                  {formatTitleDate(entry.date)}
                 </span>
-              )}
+                <span className="flex-shrink-0 inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-pink-500/10 dark:bg-pink-500/15 border border-pink-500/20 dark:border-pink-500/30 text-pink-600 dark:text-pink-400">
+                  <FaCodeBranch className="text-[10px]" />
+                  {formatReleaseName(RELEASE_BRANCH)}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -223,36 +253,62 @@ const ChangelogCard = ({ entry, index }) => {
           <motion.div
             animate={{ rotate: expanded ? 180 : 0 }}
             transition={{ duration: 0.3 }}
-            className="flex-shrink-0 w-8 h-8 rounded-xl
-                       bg-gradient-to-br from-pink-500/10 to-purple-500/10
-                       dark:from-pink-500/20 dark:to-purple-500/20
+            className="flex-shrink-0 w-7 h-7 rounded-lg
+                       bg-pink-500/10
+                       dark:bg-pink-500/20
                        flex items-center justify-center
-                       group-hover:from-pink-500/20 group-hover:to-purple-500/20
+                       group-hover:bg-pink-500/20
                        transition-all"
           >
-            <FaChevronDown className="text-pink-500 dark:text-pink-400 text-sm" />
+            <FaChevronDown className="text-pink-500 dark:text-pink-400 text-xs" />
           </motion.div>
         </button>
 
         {/* Commit list */}
-        <AnimatePresence initial={false}>
-          {expanded && (
-            <motion.div
-              key="commits"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.35, ease: "easeInOut" }}
-              className="overflow-hidden"
-            >
-              <div className="mt-5 border-t border-neutral-100 dark:border-neutral-800 pt-4 space-y-0.5">
-                {entry.commits.map((commit, i) => (
-                  <CommitRow key={commit.hash} commit={commit} index={i} />
-                ))}
+        <motion.div
+          animate={{ height: expanded ? contentHeight + 4 : 0 }}
+          transition={{ duration: 0.35, ease: "easeInOut" }}
+          className="overflow-hidden"
+          aria-hidden={!expanded}
+        >
+          <div ref={contentRef} className="pb-1">
+            {/* Repo tag chips */}
+            {repos.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap mt-4">
+                {repos.map((r) => {
+                  const c = repoColor(r);
+                  return (
+                    <span
+                      key={r}
+                      className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full font-medium ${c.bg} ${c.text}`}
+                    >
+                      <FaCodeBranch className="text-[10px]" />
+                      {r}
+                    </span>
+                  );
+                })}
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            )}
+
+            <div className="mt-3 border-t border-neutral-100 dark:border-neutral-800 pt-3 space-y-0.5">
+              {visibleCommits.map((commit, i) => (
+                <CommitRow key={commit.hash} commit={commit} index={i} />
+              ))}
+            </div>
+
+            {count > VISIBLE_COMMITS && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowAll((v) => !v);
+                }}
+                className="mt-2 text-sm font-medium text-pink-600 dark:text-pink-400 hover:text-pink-700 dark:hover:text-pink-300 transition-colors"
+              >
+                {showAll ? "Show less" : `Show ${hiddenCount} more changes`}
+              </button>
+            )}
+          </div>
+        </motion.div>
       </div>
     </motion.div>
   );
@@ -266,40 +322,40 @@ const Blog = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
   const [availableDates, setAvailableDates] = useState([]);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const dropdownRef = useRef(null);
 
   useEffect(() => {
-    const handler = (e) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
+    const controller = new AbortController();
+    const { signal } = controller;
+    let mounted = true;
 
-  useEffect(() => {
     const fetchChangelog = async () => {
       try {
         setLoading(true);
         const res = await fetch(
-          "https://raw.githubusercontent.com/LumineDroid/cl_gen/refs/heads/main/changelogs.mdx"
+          "https://raw.githubusercontent.com/LumineDroid/cl_gen/refs/heads/main/changelogs.mdx",
+          { signal }
         );
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const text = await res.text();
         const parsed = parseChangelogMdx(text);
-        setAllEntries(parsed);
-        setFiltered(parsed);
-        setAvailableDates(parsed.map((e) => e.date));
-        setError(null);
+        if (mounted) {
+          setAllEntries(parsed);
+          setFiltered(parsed);
+          setAvailableDates(parsed.map((e) => e.date));
+          setError(null);
+        }
       } catch (err) {
+        if (signal.aborted) return;
         setError(err.message);
       } finally {
-        setLoading(false);
+        if (mounted) setLoading(false);
       }
     };
     fetchChangelog();
+    return () => {
+      mounted = false;
+      controller.abort();
+    };
   }, []);
 
   useEffect(() => {
@@ -328,39 +384,8 @@ const Blog = () => {
   const hasFilters = searchQuery || selectedDate;
 
   return (
-    <div className="min-h-screen pt-4 sm:pt-8 px-4 sm:px-6 md:px-10 lg:px-20 text-gray-900 dark:text-gray-100 transition-colors">
-      <div className="max-w-4xl mx-auto w-full">
-
-        {/* Hero */}
-        <section className="mb-12 sm:mb-16 pt-8 sm:pt-12 text-center">
-          <motion.div variants={fade} initial="hidden" animate="show" custom={1}>
-            <motion.div
-              className="inline-flex items-center gap-2 px-3 sm:px-4 py-2 rounded-full 
-                         bg-gradient-to-r from-pink-500/10 to-rose-500/10 
-                         border border-pink-500/20 dark:border-pink-500/30 mb-6"
-              variants={fade}
-              custom={0}
-            >
-              <span className="w-2 h-2 rounded-full bg-pink-500 animate-pulse" />
-              <span className="text-xs sm:text-sm text-pink-600 dark:text-pink-400 font-medium">
-                Source Changelog
-              </span>
-            </motion.div>
-
-            <h1
-              className="text-4xl sm:text-5xl md:text-6xl font-bold mb-4
-                         bg-clip-text text-transparent bg-gradient-to-r 
-                         from-pink-600 via-purple-600 to-blue-600
-                         dark:from-pink-400 dark:via-purple-400 dark:to-blue-400
-                         leading-tight"
-            >
-              Changelog
-            </h1>
-            <p className="text-base sm:text-lg text-neutral-600 dark:text-neutral-400 max-w-2xl mx-auto">
-              Every commit that lands in LumineDroid — tracked, attributed, and linked.
-            </p>
-          </motion.div>
-        </section>
+    <div className="min-h-screen pt-2 sm:pt-4 px-4 sm:px-6 md:px-10 lg:px-20 text-gray-900 dark:text-gray-100 transition-colors">
+      <div className="max-w-7xl mx-auto w-full">
 
         {/* Stats row */}
         {!loading && !error && allEntries.length > 0 && (
@@ -377,12 +402,13 @@ const Blog = () => {
             ].map(({ label, value, color }) => (
               <div
                 key={label}
-                className="rounded-2xl border border-neutral-200/60 dark:border-neutral-800/60
-                           bg-white/60 dark:bg-gray-900/60 backdrop-blur-md
-                           p-4 text-center"
+                className="rounded-2xl p-4 text-center
+                           bg-white/80 dark:bg-glass-dark/55
+                           backdrop-blur-xl border border-white/50 dark:border-white/10
+                           shadow-lg shadow-pink-500/5"
               >
                 <p className={`text-2xl font-bold ${color}`}>{value}</p>
-                <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-1">{label}</p>
+                <p className="text-xs text-neutral-500 dark:text-slate-400 mt-1">{label}</p>
               </div>
             ))}
           </motion.div>
@@ -396,130 +422,100 @@ const Blog = () => {
             animate="show"
             className="mb-6 sm:mb-8"
           >
-            <div className="flex flex-col sm:flex-row gap-3">
-              {/* Search */}
-              <div className="flex-1 relative">
-                <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400 text-sm" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search commits, authors, repos..."
-                  className="w-full pl-10 pr-4 py-3 rounded-xl
-                             bg-white/60 dark:bg-gray-900/60 backdrop-blur-md
-                             border border-neutral-200/60 dark:border-neutral-800/60
-                             focus:border-pink-400 dark:focus:border-pink-500
-                             text-neutral-900 dark:text-neutral-100
-                             placeholder-neutral-400 text-sm
-                             transition-colors outline-none"
-                />
-              </div>
+            <div className="rounded-3xl bg-white/70 dark:bg-glass-dark/50 backdrop-blur-xl border border-white/50 dark:border-white/10 shadow-lg shadow-pink-500/5 p-4">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <label className="flex-1 flex items-center gap-2.5 h-11 px-3.5 rounded-xl
+                                  bg-white/70 dark:bg-white/5 border border-white/60 dark:border-white/10
+                                  focus-within:border-pink-400 dark:focus-within:border-pink-500/60
+                                  transition-colors duration-200 cursor-text">
+                  <FaSearch className="text-sm text-slate-400 dark:text-slate-500 flex-shrink-0" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search commits, authors, repos..."
+                    className="w-full bg-transparent outline-none text-sm text-slate-800 dark:text-slate-100
+                              placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery("")}
+                      className="text-slate-400 dark:text-slate-500 hover:text-pink-500 dark:hover:text-pink-400 transition-colors flex-shrink-0"
+                      aria-label="Clear search"
+                    >
+                      <FaTimes className="text-xs" />
+                    </button>
+                  )}
+                </label>
 
-              {/* Date dropdown */}
-              <div className="relative sm:w-56" ref={dropdownRef}>
-                <button
-                  onClick={() => setIsDropdownOpen((v) => !v)}
-                  className="w-full px-4 py-3 rounded-xl flex items-center justify-between gap-2
-                             bg-white/60 dark:bg-gray-900/60 backdrop-blur-md
-                             border border-neutral-200/60 dark:border-neutral-800/60
-                             hover:border-pink-400 dark:hover:border-pink-500
-                             text-neutral-900 dark:text-neutral-100
-                             text-sm transition-colors outline-none"
-                >
-                  <span className="font-medium truncate">
-                    {selectedDate ? formatDate(selectedDate) : "All Dates"}
-                  </span>
-                  <motion.div animate={{ rotate: isDropdownOpen ? 180 : 0 }} transition={{ duration: 0.25 }}>
-                    <FaChevronDown className="text-neutral-400 flex-shrink-0" />
-                  </motion.div>
-                </button>
+                <div className="relative sm:w-48 flex-shrink-0">
+                  <FaCalendarAlt className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-sm pointer-events-none" />
+                  <select
+                    value={selectedDate}
+                    onChange={(e) => setSelectedDate(e.target.value)}
+                    className="w-full h-11 pl-9 pr-9 appearance-none rounded-xl
+                              bg-white/70 dark:bg-white/5 border border-white/60 dark:border-white/10
+                              text-sm font-medium text-slate-700 dark:text-slate-200
+                              cursor-pointer focus:outline-none focus:border-pink-400 dark:focus:border-pink-500/60
+                              transition-colors duration-200"
+                  >
+                    <option value="">All Dates</option>
+                    {availableDates.map((d) => (
+                      <option key={d} value={d}>
+                        {formatDate(d)}
+                      </option>
+                    ))}
+                  </select>
+                  <FaChevronDown className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 text-[10px] pointer-events-none" />
+                </div>
 
                 <AnimatePresence>
-                  {isDropdownOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: -8, scale: 0.97 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: -8, scale: 0.97 }}
-                      transition={{ duration: 0.18 }}
-                      className="absolute top-full left-0 right-0 mt-2 z-50
-                                 bg-white dark:bg-neutral-900 rounded-xl
-                                 border border-neutral-200 dark:border-neutral-800
-                                 shadow-2xl overflow-hidden max-h-60 overflow-y-auto"
+                  {hasFilters && (
+                    <motion.button
+                      initial={{ opacity: 0, scale: 0.9 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0, scale: 0.9 }}
+                      whileHover={{ scale: 1.05 }}
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => { setSearchQuery(""); setSelectedDate(""); }}
+                      className="h-11 px-3.5 rounded-xl flex items-center justify-center gap-1.5
+                                 bg-white/70 dark:bg-glass-dark/60 border border-white/60 dark:border-white/10
+                                 text-slate-600 dark:text-slate-300 text-sm font-medium whitespace-nowrap
+                                 hover:border-red-300 dark:hover:border-red-500/40
+                                 transition-all"
                     >
-                      {["", ...availableDates].map((date) => (
-                        <button
-                          key={date || "__all__"}
-                          onClick={() => { setSelectedDate(date); setIsDropdownOpen(false); }}
-                          className={`w-full px-4 py-2.5 text-left text-sm transition-colors
-                            ${selectedDate === date
-                              ? "bg-pink-50 dark:bg-pink-950/40 text-pink-600 dark:text-pink-400 font-semibold"
-                              : "hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-300"
-                            }`}
-                        >
-                          {date ? formatDate(date) : "All Dates"}
-                        </button>
-                      ))}
-                    </motion.div>
+                      <FaTimes />
+                      Clear
+                    </motion.button>
                   )}
                 </AnimatePresence>
               </div>
 
-              {/* Clear */}
-              <AnimatePresence>
-                {hasFilters && (
-                  <motion.button
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    exit={{ opacity: 0, scale: 0.9 }}
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={() => { setSearchQuery(""); setSelectedDate(""); }}
-                    className="px-4 py-3 rounded-xl flex items-center gap-2
-                               bg-gradient-to-r from-red-500 to-pink-500
-                               text-white text-sm font-semibold whitespace-nowrap
-                               shadow-md shadow-red-500/20 hover:shadow-lg
-                               transition-all"
-                  >
-                    <FaTimes />
-                    Clear
-                  </motion.button>
-                )}
-              </AnimatePresence>
+              {hasFilters && (
+                <motion.p
+                  variants={fade}
+                  initial="hidden"
+                  animate="show"
+                  className="text-xs text-neutral-500 dark:text-slate-400 mt-3 pl-1"
+                >
+                  {filtered.length} date{filtered.length !== 1 ? "s" : ""} ·{" "}
+                  {filtered.reduce((s, e) => s + e.commits.length, 0)} commits
+                </motion.p>
+              )}
             </div>
-
-            {hasFilters && (
-              <motion.p
-                variants={fade}
-                initial="hidden"
-                animate="show"
-                className="text-xs text-neutral-500 dark:text-neutral-400 mt-2 pl-1"
-              >
-                {filtered.length} date{filtered.length !== 1 ? "s" : ""} ·{" "}
-                {filtered.reduce((s, e) => s + e.commits.length, 0)} commits
-              </motion.p>
-            )}
           </motion.section>
         )}
 
         {/* Content */}
         <section className="mb-20">
           {loading && (
-            <motion.div
-              variants={slideInUp}
-              initial="hidden"
-              animate="show"
-              className="flex items-center justify-center gap-3 py-20"
-            >
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ duration: 1.5, repeat: Infinity, ease: "linear" }}
-              >
-                <FaSpinner className="text-xl text-pink-500" />
-              </motion.div>
-              <span className="text-neutral-500 dark:text-neutral-400">
+            <div className="flex items-center justify-center gap-3 py-20">
+              <CircularProgress size={24} color="primary" />
+              <span className="text-neutral-500 dark:text-slate-400">
                 Fetching changelogs...
               </span>
-            </motion.div>
+            </div>
           )}
 
           {error && (
@@ -540,12 +536,12 @@ const Blog = () => {
               variants={slideInUp}
               initial="hidden"
               animate="show"
-              className="p-8 rounded-2xl
-                         bg-white/60 dark:bg-gray-900/60 backdrop-blur-md
-                         border border-neutral-200/60 dark:border-neutral-800/60
-                         text-center"
+              className="p-8 rounded-2xl text-center
+                         bg-white/80 dark:bg-glass-dark/55
+                         backdrop-blur-xl border border-white/50 dark:border-white/10
+                         shadow-lg shadow-pink-500/5"
             >
-              <p className="text-neutral-500 dark:text-neutral-400 text-sm">
+              <p className="text-neutral-500 dark:text-slate-400 text-sm">
                 {hasFilters
                   ? "No commits match your search. Try adjusting filters."
                   : "No changelogs found."}
@@ -554,9 +550,25 @@ const Blog = () => {
           )}
 
           {!loading && !error && filtered.length > 0 && (
-            <div className="space-y-4">
-              {filtered.map((entry, i) => (
-                <ChangelogCard key={entry.date} entry={entry} index={i} />
+            <div className="space-y-10">
+              {groupByYear(filtered).map(([year, entries]) => (
+                <section key={year}>
+                  <div className="flex items-center gap-3 mb-5">
+                    <span className="inline-flex items-center justify-center h-9 min-w-9 px-3 rounded-xl bg-pink-500/10 dark:bg-pink-500/15 border border-pink-500/20 dark:border-pink-500/30 text-lg font-bold text-pink-600 dark:text-pink-400">
+                      {year}
+                    </span>
+                    <span className="h-px flex-1 bg-pink-200/70 dark:bg-white/10" />
+                    <span className="text-xs px-2.5 py-1 rounded-full bg-white/80 dark:bg-glass-dark/60 border border-white/60 dark:border-white/10 text-slate-500 dark:text-slate-400 font-medium">
+                      {entries.length} build{entries.length !== 1 ? "s" : ""}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col gap-4 sm:gap-6">
+                    {entries.map((entry) => (
+                      <ChangelogCard key={entry.date} entry={entry} />
+                    ))}
+                  </div>
+                </section>
               ))}
             </div>
           )}

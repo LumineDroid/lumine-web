@@ -24,7 +24,7 @@ const ScreenshotShowcase = () => {
       <div className="relative max-w-6xl mx-auto">
         {/* glow */}
         <div className="absolute inset-0 flex justify-center pointer-events-none">
-          <div className="w-[320px] h-[320px] bg-gradient-to-r from-pink-500/20 via-purple-500/20 to-blue-500/20 blur-3xl rounded-full" />
+          <div className="w-[320px] h-[320px] bg-pink-500/20 blur-3xl rounded-full" />
         </div>
 
         <motion.div
@@ -44,7 +44,7 @@ const ScreenshotShowcase = () => {
               whileHover={{ scale: 1.06, y: -6 }}
               className="min-w-[160px] sm:min-w-[180px] md:min-w-[200px]
                          rounded-xl overflow-hidden
-                         bg-white/60 dark:bg-gray-900/60
+                         bg-white/80 dark:bg-gray-900/60
                          backdrop-blur-lg
                          border border-gray-200 dark:border-gray-800
                          shadow-lg"
@@ -53,6 +53,8 @@ const ScreenshotShowcase = () => {
                 <img
                   src={src}
                   alt="LumineDroid UI"
+                  loading="lazy"
+                  decoding="async"
                   className="rounded-lg w-full h-auto"
                 />
               </div>

@@ -3,59 +3,55 @@ import { Link, useLocation } from "react-router-dom";
 import {
   FaSun,
   FaMoon,
+  FaDesktop,
   FaBars,
   FaTimes,
   FaGithub,
-  FaChevronDown,
+  FaHome,
+  FaUsers,
+  FaDownload,
+  FaHistory,
+  FaChartBar,
 } from "react-icons/fa";
+import { THEMES, getStoredTheme, setTheme, resolveTheme } from "../lib/theme";
 
 const GITHUB_URL = "https://github.com/LumineDroid";
 
+const links = [
+  { to: "/", label: "Home", icon: <FaHome /> },
+  { to: "/team", label: "Team", icon: <FaUsers /> },
+  { to: "/download", label: "Download", icon: <FaDownload /> },
+  { to: "/changelog", label: "Changelog", icon: <FaHistory /> },
+  { to: "/stats", label: "Stats", icon: <FaChartBar /> },
+];
+
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
-  const [isDark, setIsDark] = useState(true);
+  const [theme, setThemeState] = useState(getStoredTheme);
   const [scrolled, setScrolled] = useState(false);
-  const [activeDropdown, setActiveDropdown] = useState(null);
   const location = useLocation();
   const navRef = useRef(null);
-  const menuRef = useRef(null);
 
-  /* =========================
-     THEME INIT
-  ========================== */
+  const isDark = resolveTheme(theme) === "dark";
+
   useEffect(() => {
-    const savedTheme = localStorage.getItem("theme");
-    const prefersDark = window.matchMedia(
-      "(prefers-color-scheme: dark)",
-    ).matches;
-
-    const dark = savedTheme === "dark" || (!savedTheme && prefersDark);
-    document.documentElement.classList.toggle("dark", dark);
-    setIsDark(dark);
-  }, []);
-
-  /* =========================
-     SCROLL DETECTION
-  ========================== */
-  useEffect(() => {
+    let ticking = false;
     const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        setScrolled(window.scrollY > 20);
+        ticking = false;
+      });
     };
-    window.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  /* =========================
-     CLOSE MENU ON ROUTE CHANGE
-  ========================== */
   useEffect(() => {
     setIsOpen(false);
-    setActiveDropdown(null);
   }, [location.pathname]);
 
-  /* =========================
-     CLOSE MENU ON CLICK OUTSIDE
-  ========================== */
   useEffect(() => {
     if (!isOpen) return;
 
@@ -75,9 +71,6 @@ const Navbar = () => {
     };
   }, [isOpen]);
 
-  /* =========================
-     LOCK BODY SCROLL ON MOBILE MENU OPEN
-  ========================== */
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
@@ -89,166 +82,117 @@ const Navbar = () => {
     };
   }, [isOpen]);
 
-  const toggleTheme = () => {
-    const next = !isDark;
-    document.documentElement.classList.toggle("dark", next);
-    localStorage.setItem("theme", next ? "dark" : "light");
-    setIsDark(next);
+  const cycleTheme = () => {
+    const next = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+    setThemeState(next);
+    setTheme(next);
   };
 
-  const toggleDropdown = (menu) => {
-    setActiveDropdown(activeDropdown === menu ? null : menu);
-  };
+  const themeIcon =
+    theme === "system" ? (
+      <FaDesktop size={18} />
+    ) : theme === "light" ? (
+      <FaSun size={18} />
+    ) : (
+      <FaMoon size={18} />
+    );
+  const themeLabel = `Theme: ${theme}`;
 
   const isActive = (path) => location.pathname === path;
 
   const navLinkClass = (path) =>
-    `relative inline-block px-3 py-2 text-sm font-medium transition-all duration-300 group whitespace-nowrap ${
+    `inline-flex items-center px-3.5 lg:px-4 py-2 text-sm font-medium rounded-full transition-all duration-300 whitespace-nowrap active:scale-95 ${
       isActive(path)
         ? isDark
-          ? "text-pink-400"
-          : "text-pink-600"
+          ? "bg-pink-500/20 text-pink-300 shadow-sm"
+          : "bg-pink-500/10 text-pink-600 shadow-sm"
         : isDark
-          ? "text-slate-300 hover:text-white"
-          : "text-slate-600 hover:text-slate-900"
+          ? "text-slate-300 hover:bg-white/10 hover:text-white"
+          : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
     }`;
 
-  const underlineClass = (path) =>
-    `absolute bottom-0 left-0 w-0 h-0.5 transition-all duration-300 ${
-      isActive(path)
-        ? "w-full bg-gradient-to-r from-pink-500 to-rose-500"
-        : isDark
-          ? "group-hover:w-full bg-gradient-to-r from-pink-500 to-rose-500"
-          : "group-hover:w-full bg-gradient-to-r from-pink-400 to-rose-400"
-    }`;
+  const glassIconClass = `p-2.5 rounded-full transition-all duration-300 flex-shrink-0 border active:scale-90 ${
+    isDark
+      ? "bg-white/10 hover:bg-white/20 text-pink-300 border-white/10"
+      : "bg-white/80 hover:bg-white/80 text-pink-600 border-white/60"
+  }`;
 
   return (
-    <nav
-      ref={navRef}
-      className={`fixed top-0 left-0 w-full z-50 transition-all duration-500 ${
-        scrolled
-          ? isDark
-            ? "bg-slate-950/95 shadow-lg shadow-pink-500/10 border-b border-pink-500/20 backdrop-blur-sm"
-            : "bg-white/95 shadow-lg shadow-pink-400/10 border-b border-pink-400/20 backdrop-blur-sm"
-          : isDark
-            ? "bg-slate-950 border-b border-pink-500/10"
-            : "bg-white border-b border-pink-400/10"
-      }`}
-    >
-      <div className="w-full px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto flex items-center justify-between h-16">
+    <nav ref={navRef} className="fixed top-0 inset-x-0 z-50">
+      <div
+        className={`w-full border-b backdrop-blur-xl transition-all duration-500 ${
+          scrolled
+            ? "bg-white/70 dark:bg-glass-dark/65 shadow-lg shadow-pink-500/10 border-white/50 dark:border-white/10"
+            : "bg-white/45 dark:bg-glass-dark/40 border-white/40 dark:border-white/5"
+        }`}
+      >
+        <div className="mx-auto max-w-7xl flex items-center justify-between h-16 px-4 sm:px-6">
           {/* Logo */}
           <Link
             to="/"
-            className={`flex items-center gap-2 flex-shrink-0 transition-all duration-300 ${
-              isDark ? "text-white" : "text-slate-900"
-            }`}
+            className="flex items-center flex-shrink-0 transition-all duration-300"
           >
-            <div>
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight">
-                LumineDroid
-              </h1>
-              <p
-                className={`text-xs hidden sm:block ${
-                  isDark ? "text-pink-400" : "text-pink-600"
-                }`}
-              >
-                OPENSOURCE
-              </p>
-            </div>
+            <h1 className="text-base sm:text-lg lg:text-xl font-bold tracking-tight leading-none text-pink-600 dark:text-pink-400 hover:text-pink-700 dark:hover:text-pink-300 transition-colors duration-200 whitespace-nowrap">
+              LumineDroid
+            </h1>
           </Link>
 
-          {/* Desktop Menu - Always visible on desktop, no hamburger */}
-          <div
-            className={`hidden md:flex items-center gap-1 flex-1 justify-center ${
-              isDark ? "text-white" : "text-slate-900"
-            }`}
-          >
-            <Link to="/" className={navLinkClass("/")}>
-              Home
-              <span className={underlineClass("/")}></span>
-            </Link>
-
-            <Link to="/team" className={navLinkClass("/team")}>
-              Team
-              <span className={underlineClass("/team")}></span>
-            </Link>
-
-            <Link to="/download" className={navLinkClass("/download")}>
-              Download
-              <span className={underlineClass("/download")}></span>
-            </Link>
-
-            <Link to="/changelog" className={navLinkClass("/changelog")}>
-              Changelog
-              <span className={underlineClass("/changelog")}></span>
-            </Link>
-
-            <Link to="/stats" className={navLinkClass("/stats")}>
-              Stats
-              <span className={underlineClass("/stats")}></span>
-            </Link>
+          {/* Desktop Menu */}
+          <div className="hidden md:flex items-center gap-1 flex-1 justify-center">
+            {links.map((l) => (
+              <Link
+                key={l.to}
+                to={l.to}
+                className={navLinkClass(l.to)}
+                aria-current={isActive(l.to) ? "page" : undefined}
+              >
+                {l.label}
+              </Link>
+            ))}
           </div>
 
-          {/* Desktop Action Buttons - Always visible on desktop */}
+          {/* Desktop Actions */}
           <div className="hidden md:flex items-center gap-2 lg:gap-3 flex-shrink-0">
-            {/* Divider */}
-            <div
-              className={`h-6 w-px ${
-                isDark ? "bg-pink-500/20" : "bg-pink-400/20"
-              }`}
-            ></div>
-
             <a
               href={GITHUB_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 px-4 py-2 rounded-lg bg-gradient-to-r from-pink-500 to-rose-500 text-white font-medium text-sm transition-all duration-300 hover:shadow-lg hover:shadow-pink-500/40 hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-pink-500 text-white font-medium text-sm transition-all duration-300 hover:bg-pink-600 hover:shadow-lg hover:shadow-pink-500/40 hover:-translate-y-0.5 active:translate-y-0 whitespace-nowrap"
             >
               <FaGithub size={16} />
-              <span>GitHub</span>
+              <span className="hidden sm:inline">GitHub</span>
             </a>
 
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                toggleTheme();
+                cycleTheme();
               }}
-              className={`p-2.5 rounded-lg transition-all duration-300 flex-shrink-0 ${
-                isDark
-                  ? "bg-pink-500/10 hover:bg-pink-500/20 text-pink-400 hover:text-pink-300"
-                  : "bg-pink-400/10 hover:bg-pink-400/20 text-pink-600 hover:text-pink-700"
-              }`}
-              aria-label="Toggle theme"
+              className={glassIconClass}
+              aria-label={themeLabel}
+              title={themeLabel}
             >
-              {isDark ? <FaSun size={18} /> : <FaMoon size={18} />}
+              {themeIcon}
             </button>
           </div>
 
-          {/* Mobile Only: Theme Toggle & Menu Button */}
+          {/* Mobile Actions */}
           <div className="md:hidden flex items-center gap-2">
             <button
               onClick={(e) => {
                 e.stopPropagation();
-                toggleTheme();
+                cycleTheme();
               }}
-              className={`p-2 rounded-lg transition-all duration-300 ${
-                isDark
-                  ? "bg-pink-500/10 hover:bg-pink-500/20 text-pink-400"
-                  : "bg-pink-400/10 hover:bg-pink-400/20 text-pink-600"
-              }`}
-              aria-label="Toggle theme"
+              className={glassIconClass}
+              aria-label={themeLabel}
+              title={themeLabel}
             >
-              {isDark ? <FaSun size={18} /> : <FaMoon size={18} />}
+              {themeIcon}
             </button>
 
             <button
               onClick={() => setIsOpen(!isOpen)}
-              className={`p-2 rounded-lg transition-all duration-300 ${
-                isDark
-                  ? "bg-pink-500/10 hover:bg-pink-500/20 text-pink-400"
-                  : "bg-pink-400/10 hover:bg-pink-400/20 text-pink-600"
-              }`}
+              className={glassIconClass}
               aria-label="Toggle menu"
               aria-expanded={isOpen}
             >
@@ -257,113 +201,63 @@ const Navbar = () => {
           </div>
         </div>
 
-        {/* Mobile Menu - Only visible on mobile/small screens */}
+        {/* Mobile Menu */}
         <div
-          ref={menuRef}
           className={`md:hidden overflow-hidden transition-all duration-300 ease-in-out ${
             isOpen
-              ? "max-h-96 opacity-100"
+              ? "max-h-[30rem] opacity-100"
               : "max-h-0 opacity-0 pointer-events-none"
           }`}
         >
           <div
-            className={`pb-4 pt-2 space-y-1 ${
+            className={`relative mx-3 mb-3 mt-2 rounded-2xl border p-2.5 space-y-1 shadow-xl backdrop-blur-2xl transition-colors duration-300 ${
               isDark
-                ? "bg-slate-900/50 border-t border-pink-500/10"
-                : "bg-white/50 border-t border-pink-400/10"
+                ? "bg-slate-900/70 border-white/10 shadow-pink-500/10"
+                : "bg-white/70 border-white/60 shadow-pink-500/10"
             }`}
           >
-            <Link
-              to="/"
-              className={`block px-4 py-3 rounded-lg text-base transition-all duration-200 ${
-                isActive("/")
-                  ? isDark
-                    ? "bg-pink-500/20 text-pink-400 font-medium"
-                    : "bg-pink-400/20 text-pink-600 font-medium"
-                  : isDark
-                    ? "text-slate-300 hover:bg-pink-500/10 hover:text-slate-100"
-                    : "text-slate-600 hover:bg-pink-400/10 hover:text-slate-800"
-              }`}
-              onClick={() => setIsOpen(false)}
-            >
-              Home
-            </Link>
+            <div className="absolute inset-x-10 top-0 h-px bg-pink-400/60" />
 
-            <Link
-              to="/team"
-              className={`block px-4 py-3 rounded-lg text-base transition-all duration-200 ${
-                isActive("/team")
-                  ? isDark
-                    ? "bg-pink-500/20 text-pink-400 font-medium"
-                    : "bg-pink-400/20 text-pink-600 font-medium"
-                  : isDark
-                    ? "text-slate-300 hover:bg-pink-500/10 hover:text-slate-100"
-                    : "text-slate-600 hover:bg-pink-400/10 hover:text-slate-800"
-              }`}
-              onClick={() => setIsOpen(false)}
-            >
-              Team
-            </Link>
+            {links.map((l, i) => (
+              <Link
+                key={l.to}
+                to={l.to}
+                style={{ transitionDelay: isOpen ? `${i * 40}ms` : "0ms" }}
+                className={`group flex items-center gap-3 px-3 py-2.5 rounded-xl text-base transition-all duration-300 ${
+                  isActive(l.to)
+                    ? isDark
+                      ? "bg-pink-500/15 text-pink-200"
+                      : "bg-pink-500/10 text-pink-600"
+                    : isDark
+                      ? "text-slate-300 hover:bg-white/10 hover:text-white"
+                      : "text-slate-700 hover:bg-white/70 hover:text-slate-900"
+                }`}
+                onClick={() => setIsOpen(false)}
+              >
+                <span
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm transition-colors duration-300 ${
+                    isActive(l.to)
+                      ? isDark
+                        ? "bg-pink-500/25 text-pink-200"
+                        : "bg-pink-500/15 text-pink-600"
+                      : isDark
+                        ? "bg-white/10 text-slate-300 group-hover:bg-white/20"
+                        : "bg-white/70 text-slate-600 group-hover:bg-white"
+                  }`}
+                >
+                  {l.icon}
+                </span>
+                <span className="font-medium">{l.label}</span>
+              </Link>
+            ))}
 
-            <Link
-              to="/download"
-              className={`block px-4 py-3 rounded-lg text-base transition-all duration-200 ${
-                isActive("/download")
-                  ? isDark
-                    ? "bg-pink-500/20 text-pink-400 font-medium"
-                    : "bg-pink-400/20 text-pink-600 font-medium"
-                  : isDark
-                    ? "text-slate-300 hover:bg-pink-500/10 hover:text-slate-100"
-                    : "text-slate-600 hover:bg-pink-400/10 hover:text-slate-800"
-              }`}
-              onClick={() => setIsOpen(false)}
-            >
-              Download
-            </Link>
-
-            <Link
-              to="/changelog"
-              className={`block px-4 py-3 rounded-lg text-base transition-all duration-200 ${
-                isActive("/changelog")
-                  ? isDark
-                    ? "bg-pink-500/20 text-pink-400 font-medium"
-                    : "bg-pink-400/20 text-pink-600 font-medium"
-                  : isDark
-                    ? "text-slate-300 hover:bg-pink-500/10 hover:text-slate-100"
-                    : "text-slate-600 hover:bg-pink-400/10 hover:text-slate-800"
-              }`}
-              onClick={() => setIsOpen(false)}
-            >
-              Changelog
-            </Link>
-
-            <Link
-              to="/stats"
-              className={`block px-4 py-3 rounded-lg text-base transition-all duration-200 ${
-                isActive("/stats")
-                  ? isDark
-                    ? "bg-pink-500/20 text-pink-400 font-medium"
-                    : "bg-pink-400/20 text-pink-600 font-medium"
-                  : isDark
-                    ? "text-slate-300 hover:bg-pink-500/10 hover:text-slate-100"
-                    : "text-slate-600 hover:bg-pink-400/10 hover:text-slate-800"
-              }`}
-              onClick={() => setIsOpen(false)}
-            >
-              Stats
-            </Link>
-
-            <div
-              className={`h-px my-2 ${
-                isDark ? "bg-pink-500/10" : "bg-pink-400/10"
-              }`}
-            ></div>
+            <div className="h-px my-2 bg-black/5 dark:bg-white/10"></div>
 
             <a
               href={GITHUB_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-gradient-to-r from-pink-500 to-rose-500 text-white font-medium text-base transition-all duration-300 hover:shadow-lg hover:shadow-pink-500/40 active:translate-y-0.5"
+              className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-pink-500 text-white font-medium text-base transition-all duration-300 hover:bg-pink-600 hover:shadow-lg hover:shadow-pink-500/30 active:translate-y-0.5"
               onClick={() => setIsOpen(false)}
             >
               <FaGithub size={16} />
